@@ -20,8 +20,8 @@ import { formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
 import Link from "next/link";
 import { resolveProductImage } from "@/lib/images";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrArrayFetcher, swrFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Product {
   id: string;
@@ -54,7 +54,13 @@ interface Order {
   companyId: string;
   companyName: string;
   status: string;
+  intendedMonth?: string | null;
   items: OrderItem[];
+}
+
+interface ProjectedBudget {
+  available: string | number;
+  isCommittedExceeded?: boolean;
 }
 
 interface CartItem {
@@ -80,13 +86,13 @@ export default function EditOrderContent({
   const [orderLoaded, setOrderLoaded] = useState(false);
   const [intendedMonth, setIntendedMonth] = useState<string>("");
 
-  const { data: companies } = useSWR<Company[]>("/api/companies", fetcher);
-  const { data: products } = useSWR<Product[]>("/api/products", fetcher);
-  const { data: order } = useSWR<Order>(`/api/orders/${id}`, fetcher, {
+  const { data: companies, error: companiesError } = useSWR<Company[]>("/api/companies", swrArrayFetcher<Company>);
+  const { data: products, error: productsError } = useSWR<Product[]>("/api/products", swrArrayFetcher<Product>);
+  const { data: order, error: orderError } = useSWR<Order>(`/api/orders/${id}`, swrFetcher<Order>, {
     onSuccess: (orderData) => {
       if (!orderLoaded && orderData) {
         setCompanyId(orderData.companyId);
-        setIntendedMonth((orderData as any).intendedMonth || "");
+        setIntendedMonth(orderData.intendedMonth || "");
         // Initialize cart from order items
         const cartItems = orderData.items.map((item) => ({
           productId: item.productId,
@@ -101,21 +107,6 @@ export default function EditOrderContent({
     },
   });
 
-  // Redirect if not draft
-  if (order && order.status !== "draft") {
-    return (
-      <div className="flex flex-col items-center justify-center p-8 gap-4">
-        <AlertTriangle className="h-12 w-12 text-destructive" />
-        <p className="text-muted-foreground">
-          Solo se pueden editar pedidos en estado Borrador
-        </p>
-        <Link href="/dashboard/orders" prefetch={false}>
-          <Button>Volver a Pedidos</Button>
-        </Link>
-      </div>
-    );
-  }
-
   const selectedCompany = companies?.find((c) => c.id === companyId);
   const budget = selectedCompany ? Number(selectedCompany.monthlyBudget) : 0;
   const consumed = selectedCompany ? Number(selectedCompany.consumedBudget) : 0;
@@ -126,11 +117,14 @@ export default function EditOrderContent({
   const nextMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
 
   const budgetKey = companyId ? `/api/companies/${companyId}/budget?month=${intendedMonth || currentMonth}` : null;
-  const { data: projectedBudget } = useSWR(budgetKey, fetcher);
+  const { data: projectedBudget, error: budgetError } = useSWR<ProjectedBudget>(
+    budgetKey,
+    swrFetcher<ProjectedBudget>,
+  );
 
   const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const displayedAvailable = Number(projectedBudget?.available ?? Math.max(0, budget - consumed));
-  const isOverBudget = cartTotal > displayedAvailable;
+  const isOverBudget = !budgetError && cartTotal > displayedAvailable;
 
   const filteredProducts = useMemo(() => {
     if (!products) return [];
@@ -147,6 +141,25 @@ export default function EditOrderContent({
     if (!filteredProducts) return [];
     return [...new Set(filteredProducts.map((p) => p.category))];
   }, [filteredProducts]);
+
+  const loadError = companiesError ?? productsError ?? orderError;
+  if (loadError) {
+    return <div className="p-4"><DataError message={loadError.message} /></div>;
+  }
+
+  if (order && order.status !== "draft") {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 gap-4">
+        <AlertTriangle className="h-12 w-12 text-destructive" />
+        <p className="text-muted-foreground">
+          Solo se pueden editar pedidos en estado Borrador
+        </p>
+        <Link href="/dashboard/orders" prefetch={false}>
+          <Button>Volver a Pedidos</Button>
+        </Link>
+      </div>
+    );
+  }
 
   function addToCart(product: Product) {
     setCart((prev) => {
@@ -264,7 +277,9 @@ export default function EditOrderContent({
         </Select>
       </div>
 
-      {selectedCompany && (
+      {budgetError && <DataError message={budgetError.message} />}
+
+      {selectedCompany && !budgetError && (
         <Card className={`sticky top-10 z-10 ${isOverBudget ? "border-destructive" : ""}`}>
           <CardContent className="p-3">
             <div className="flex items-center justify-between text-sm">

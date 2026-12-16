@@ -20,15 +20,8 @@ import { formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
 import Link from "next/link";
 import { resolveProductImage } from "@/lib/images";
-
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Error al cargar datos");
-  }
-  return res.json();
-};
+import { swrArrayFetcher, swrFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Product {
   id: string;
@@ -45,6 +38,13 @@ interface Company {
   name: string;
   monthlyBudget: string;
   consumedBudget: string;
+}
+
+interface ProjectedBudget {
+  available: string | number;
+  isLimitReached: boolean;
+  hasExtraAuthorization: boolean;
+  isCommittedExceeded?: boolean;
 }
 
 interface CartItem {
@@ -71,11 +71,10 @@ export default function NewOrderContent() {
 
   const {
     data: companies,
-    isLoading,
-    error,
-  } = useSWR<Company[]>("/api/companies", fetcher);
+    error: companiesError,
+  } = useSWR<Company[]>("/api/companies", swrArrayFetcher<Company>);
 
-  const { data: products } = useSWR<Product[]>("/api/products", fetcher);
+  const { data: products, error: productsError } = useSWR<Product[]>("/api/products", swrArrayFetcher<Product>);
 
   const selectedCompany = companies?.find((c) => c.id === companyId);
   const budget = selectedCompany ? Number(selectedCompany.monthlyBudget) : 0;
@@ -89,13 +88,16 @@ export default function NewOrderContent() {
   const [intendedMonth, setIntendedMonth] = useState(currentMonth); // YYYY-MM
 
   const budgetKey = companyId ? `/api/companies/${companyId}/budget?month=${intendedMonth || currentMonth}` : null;
-  const { data: projectedBudget, mutate: mutateBudget } = useSWR(budgetKey, fetcher);
+  const { data: projectedBudget, error: budgetError, mutate: mutateBudget } = useSWR<ProjectedBudget>(
+    budgetKey,
+    swrFetcher<ProjectedBudget>,
+  );
 
   const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const displayedAvailable = Number(projectedBudget?.available ?? Math.max(0, budget - consumed));
-  const isOverBudget = cartTotal > displayedAvailable;
-  const isLimitReached = !!projectedBudget?.isLimitReached;
-  const hasExtraAuth = !!projectedBudget?.hasExtraAuthorization;
+  const isOverBudget = !budgetError && cartTotal > displayedAvailable;
+  const isLimitReached = !budgetError && !!projectedBudget?.isLimitReached;
+  const hasExtraAuth = !budgetError && !!projectedBudget?.hasExtraAuthorization;
 
   const filteredProducts = useMemo(() => {
     if (!products) return [];
@@ -241,10 +243,11 @@ export default function NewOrderContent() {
     }
   }
 
-  if (error) {
+  const loadError = companiesError ?? productsError;
+  if (loadError) {
     return (
-      <div className="p-4 text-sm text-destructive">
-        Error al cargar empresas
+      <div className="p-4">
+        <DataError message={loadError.message} />
       </div>
     );
   }
@@ -287,6 +290,8 @@ export default function NewOrderContent() {
           </Select>
         </div>
       </div>
+
+      {budgetError && <DataError message={budgetError.message} />}
 
       {selectedCompany && hasExtraAuth && (
         <Card className="border-green-500 bg-green-50/30">
@@ -345,7 +350,7 @@ export default function NewOrderContent() {
         </Card>
       )}
 
-      {selectedCompany && !isLimitReached && (
+      {selectedCompany && !budgetError && !isLimitReached && (
         <Card className={`sticky top-0 z-10 ${isOverBudget ? "border-destructive" : (projectedBudget?.isCommittedExceeded ? "border-amber-500" : "")}`}>
           <CardContent className="p-3 md:p-6">
             <div className="flex items-center justify-between text-sm md:text-base">

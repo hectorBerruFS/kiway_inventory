@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isValidYearMonth } from "@/lib/month";
 import { orders, orderItems, products, companies, users, remitos } from "@/lib/db/schema";
 import { eq, and, sql, desc, isNull, gte, lt, or, inArray } from "drizzle-orm";
 import { checkMonthlyOrderLimit } from "./budget.service";
@@ -719,14 +720,12 @@ export async function listOrders(
 
   // Apply month filter if provided
   if (filters?.month) {
-    const match = /^(\d{4})-(\d{2})$/.exec(filters.month);
-    const year = match ? Number(match[1]) : 0;
-    const month = match ? Number(match[2]) : 0;
-
-    if (!match || year < 1000 || month < 1 || month > 12) {
+    if (!isValidYearMonth(filters.month)) {
       throw new Error("Mes inválido");
     }
 
+    const year = Number(filters.month.slice(0, 4));
+    const month = Number(filters.month.slice(5, 7));
     const start = new Date(Date.UTC(year, month - 1, 1));
     const end = new Date(Date.UTC(year, month, 1));
 

@@ -11,8 +11,19 @@ import { Calendar, ReceiptText, FileText } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard/supervisor-dashboard";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Input } from "@/components/ui/input";
+import { isValidYearMonth } from "@/lib/month";
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+interface ReceiptOrder {
+  id: string;
+  companyName: string | null;
+  supervisorName: string | null;
+  status: string;
+  total: string;
+  createdAt: string;
+  remitoNumber?: number | null;
+  intendedMonth?: string | null;
+}
 
 const STATUS_FILTERS = [
   { value: "", label: "Todos" },
@@ -31,13 +42,23 @@ export default function ReceiptsPage() {
   const searchParams = useSearchParams();
   const initialStatus = searchParams.get("status") || "";
   const monthParam = searchParams.get("month");
-  const initialMonth = monthParam === "all" ? "" : monthParam || getCurrentMonth();
+  const invalidMonthParam = Boolean(
+    monthParam && monthParam !== "all" && !isValidYearMonth(monthParam),
+  );
+  const initialMonth =
+    monthParam === "all"
+      ? ""
+      : monthParam && isValidYearMonth(monthParam)
+        ? monthParam
+        : getCurrentMonth();
 
   const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [monthInput, setMonthInput] = useState(initialMonth);
   const [monthFilter, setMonthFilter] = useState(initialMonth);
 
   useEffect(() => {
     setStatusFilter(initialStatus);
+    setMonthInput(initialMonth);
     setMonthFilter(initialMonth);
   }, [initialStatus, initialMonth]);
 
@@ -46,7 +67,18 @@ export default function ReceiptsPage() {
   queryParams.set("month", monthFilter || "all");
 
   const url = `/api/orders?${queryParams.toString()}`;
-  const { data: orders, isLoading } = useSWR(url, fetcher);
+  const { data: orders, error, isLoading } = useSWR<ReceiptOrder[]>(url, swrArrayFetcher<ReceiptOrder>);
+
+  function updateMonthInput(value: string) {
+    setMonthInput(value);
+    if (!value || isValidYearMonth(value)) setMonthFilter(value);
+  }
+
+  function toggleMonthFilter() {
+    const nextMonth = monthFilter ? "" : getCurrentMonth();
+    setMonthInput(nextMonth);
+    setMonthFilter(nextMonth);
+  }
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-12 md:p-8 md:gap-8 lg:max-w-5xl lg:mx-auto lg:p-10">
@@ -78,20 +110,26 @@ export default function ReceiptsPage() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <Input
               type="month"
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
+              value={monthInput}
+              onChange={(e) => updateMonthInput(e.target.value)}
               className="h-9 text-xs w-[180px] md:h-11 md:text-sm md:w-[220px]"
             />
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setMonthFilter(monthFilter ? "" : getCurrentMonth())}
+              onClick={toggleMonthFilter}
               className="text-[10px] h-7 px-2"
             >
               {monthFilter ? "Ver todo el historial" : "Mes actual"}
             </Button>
           </div>
         </div>
+
+        {invalidMonthParam && (
+          <p role="alert" className="text-sm text-destructive">
+            El mes indicado en el enlace no es válido; se muestra el mes actual.
+          </p>
+        )}
 
         {/* Tabla / Lista */}
         {isLoading ? (
@@ -100,7 +138,13 @@ export default function ReceiptsPage() {
               <Skeleton key={i} className="h-24 w-full rounded-lg" />
             ))}
           </div>
-        ) : !orders || orders.length === 0 ? (
+        ) : error ? (
+          <Card>
+            <CardContent role="alert" className="p-6 text-center text-sm text-destructive">
+              {error.message}
+            </CardContent>
+          </Card>
+        ) : !Array.isArray(orders) || orders.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center p-10 text-center">
               <FileText className="h-12 w-12 text-muted-foreground mb-3" />
@@ -122,7 +166,7 @@ export default function ReceiptsPage() {
               <div className="col-span-1 text-center">Mes Aplicado</div>
             </div>
 
-            {orders.map((order: any) => (
+            {orders.map((order) => (
               <Link key={order.id} href={`/dashboard/orders/${order.id}`} prefetch={false}>
                 <Card className="hover:bg-accent/30 transition-colors overflow-hidden border-l-4 border-l-primary/20">
                   <CardContent className="p-0">

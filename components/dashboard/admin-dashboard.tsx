@@ -8,8 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ShoppingCart, Settings2, Clock, CheckCircle2, XCircle, AlertTriangle, FileText } from "lucide-react";
 import { StatusBadge } from "./supervisor-dashboard";
 import { formatCurrency } from "@/lib/format";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Order {
   id: string;
@@ -41,15 +41,15 @@ export function AdminDashboard() {
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-  const { data: pendingOrders, isLoading: ordersLoading } = useSWR<Order[]>(
+  const { data: pendingOrders, error: ordersError, isLoading: ordersLoading } = useSWR<Order[]>(
     `/api/orders?status=sent&month=all`,
-    fetcher
+    swrArrayFetcher<Order>
   );
-  const { data: monthOrders } = useSWR<Order[]>(`/api/orders?month=${currentMonth}`, fetcher);
+  const { data: monthOrders, error: monthOrdersError } = useSWR<Order[]>(`/api/orders?month=${currentMonth}`, swrArrayFetcher<Order>);
 
-  const { data: extraAuths, mutate: mutateAuths, isLoading: authsLoading } = useSWR<ExtraAuth[]>(
+  const { data: extraAuths, error: authsError, mutate: mutateAuths, isLoading: authsLoading } = useSWR<ExtraAuth[]>(
     "/api/extra-authorizations",
-    fetcher
+    swrArrayFetcher<ExtraAuth>
   );
 
   async function handleAction(id: string, approve: boolean) {
@@ -75,6 +75,7 @@ export function AdminDashboard() {
   return (
     <div className="flex flex-col gap-6 p-4 pb-12 md:p-8 md:gap-8 lg:max-w-5xl lg:mx-auto lg:p-10">
       <h1 className="text-xl font-bold text-foreground md:text-2xl lg:text-3xl">Panel de Administracion</h1>
+      {monthOrdersError && <DataError message={monthOrdersError.message} />}
 
       <div className="grid grid-cols-3 gap-3 md:gap-5 lg:gap-6">
   {/* Pendientes */}
@@ -82,7 +83,9 @@ export function AdminDashboard() {
     <Card className="cursor-pointer hover:shadow-md transition">
       <CardContent className="flex flex-col items-center p-3 md:p-5 lg:p-6">
         <Clock className="h-5 w-5 text-chart-3 mb-1 md:h-7 md:w-7" />
-        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">{stats.pending}</span>
+        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
+          {ordersError ? "N/D" : stats.pending}
+        </span>
         <span className="text-xs text-muted-foreground md:text-sm">Pendientes</span>
       </CardContent>
     </Card>
@@ -93,7 +96,9 @@ export function AdminDashboard() {
     <Card className="cursor-pointer hover:shadow-md transition">
       <CardContent className="flex flex-col items-center p-3 md:p-5 lg:p-6">
         <CheckCircle2 className="h-5 w-5 text-green-500 mb-1 md:h-7 md:w-7" />
-        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">{stats.approved}</span>
+        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
+          {monthOrdersError ? "N/D" : stats.approved}
+        </span>
         <span className="text-xs text-muted-foreground md:text-sm">Aprobados</span>
       </CardContent>
     </Card>
@@ -104,7 +109,9 @@ export function AdminDashboard() {
     <Card className="cursor-pointer hover:shadow-md transition">
       <CardContent className="flex flex-col items-center p-3 md:p-5 lg:p-6">
         <XCircle className="h-5 w-5 text-destructive mb-1 md:h-7 md:w-7" />
-        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">{stats.rejected}</span>
+        <span className="text-2xl font-bold text-foreground md:text-3xl lg:text-4xl">
+          {monthOrdersError ? "N/D" : stats.rejected}
+        </span>
         <span className="text-xs text-muted-foreground md:text-sm">Rechazados</span>
       </CardContent>
     </Card>
@@ -143,7 +150,9 @@ export function AdminDashboard() {
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-foreground md:text-xl lg:text-2xl">Pedidos Pendientes de Aprobacion</h2>
 
-        {ordersLoading ? (
+        {ordersError ? (
+          <DataError message={ordersError.message} />
+        ) : ordersLoading ? (
           <div className="flex flex-col gap-2">
             {[1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-20 w-full rounded-lg" />
@@ -210,7 +219,9 @@ export function AdminDashboard() {
           Solicitudes de Pedido Extra
         </h2>
 
-        {authsLoading ? (
+        {authsError ? (
+          <DataError message={authsError.message} />
+        ) : authsLoading ? (
           <div className="flex flex-col gap-2">
             <Skeleton className="h-24 w-full rounded-lg" />
           </div>

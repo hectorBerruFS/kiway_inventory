@@ -25,13 +25,9 @@ import {
 } from "@/components/ui/select";
 import { ROLE_LABELS, ROLES } from "@/lib/db/schema";
 import { toast } from "sonner";
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
 
 const USERS_URL = "/api/users?includeInactive=true";
-const fetcher = async (url: string) => {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error("No se pudieron cargar los usuarios");
-  return response.json();
-};
 
 interface User {
   id: string;
@@ -55,7 +51,7 @@ export default function UsersContent({
   currentRole: number;
   currentUserId: string;
 }) {
-  const { data: users, error, isLoading } = useSWR<User[]>(USERS_URL, fetcher);
+  const { data: users, error, isLoading } = useSWR<User[]>(USERS_URL, swrArrayFetcher<User>);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [savingStatusId, setSavingStatusId] = useState<string | null>(null);

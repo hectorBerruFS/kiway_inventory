@@ -26,8 +26,8 @@ import { Plus, Search, Pencil, Trash2, Package, Loader2, FileJson, Upload, Downl
 import { formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
 import Papa from "papaparse";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Product {
   id: string;
@@ -42,7 +42,7 @@ interface Product {
 }
 
 export default function ProductsPage() {
-  const { data: products, isLoading } = useSWR<Product[]>("/api/products", fetcher);
+  const { data: products, error, isLoading } = useSWR<Product[]>("/api/products", swrArrayFetcher<Product>);
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
@@ -151,7 +151,9 @@ export default function ProductsPage() {
         />
       </div>
 
-      {isLoading ? (
+      {error ? (
+        <DataError message={error.message} />
+      ) : isLoading ? (
         <div className="flex flex-col gap-2">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-16 w-full rounded-lg" />

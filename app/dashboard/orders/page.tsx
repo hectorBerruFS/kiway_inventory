@@ -11,8 +11,8 @@ import { Plus, ShoppingCart, Calendar } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard/supervisor-dashboard";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Input } from "@/components/ui/input";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { isValidYearMonth } from "@/lib/month";
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
 
 interface Order {
   id: string;
@@ -40,14 +40,24 @@ export default function OrdersPage() {
   const searchParams = useSearchParams();
   const initialStatus = searchParams.get("status") || "";
   const monthParam = searchParams.get("month");
-  const initialMonth = monthParam === "all" ? "" : monthParam || getCurrentMonth();
+  const invalidMonthParam = Boolean(
+    monthParam && monthParam !== "all" && !isValidYearMonth(monthParam),
+  );
+  const initialMonth =
+    monthParam === "all"
+      ? ""
+      : monthParam && isValidYearMonth(monthParam)
+        ? monthParam
+        : getCurrentMonth();
 
   const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [monthInput, setMonthInput] = useState(initialMonth);
   const [monthFilter, setMonthFilter] = useState(initialMonth);
 
   // si cambia el query param (ej: navegás entre filtros con links), actualiza el estado
   useEffect(() => {
     setStatusFilter(initialStatus);
+    setMonthInput(initialMonth);
     setMonthFilter(initialMonth);
   }, [initialStatus, initialMonth]);
 
@@ -56,7 +66,18 @@ export default function OrdersPage() {
   queryParams.set("month", monthFilter || "all");
 
   const url = `/api/orders?${queryParams.toString()}`;
-  const { data: orders, isLoading } = useSWR<Order[]>(url, fetcher);
+  const { data: orders, error, isLoading } = useSWR<Order[]>(url, swrArrayFetcher<Order>);
+
+  function updateMonthInput(value: string) {
+    setMonthInput(value);
+    if (!value || isValidYearMonth(value)) setMonthFilter(value);
+  }
+
+  function toggleMonthFilter() {
+    const nextMonth = monthFilter ? "" : getCurrentMonth();
+    setMonthInput(nextMonth);
+    setMonthFilter(nextMonth);
+  }
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8 md:gap-8 lg:max-w-5xl lg:mx-auto lg:p-10">
@@ -89,14 +110,14 @@ export default function OrdersPage() {
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <Input
             type="month"
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
+            value={monthInput}
+            onChange={(e) => updateMonthInput(e.target.value)}
             className="h-9 text-xs w-[180px] md:h-10 md:text-sm md:w-[220px]"
           />
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setMonthFilter(monthFilter ? "" : getCurrentMonth())}
+            onClick={toggleMonthFilter}
             className="text-[10px] h-7 px-2 md:text-xs md:h-8"
           >
             {monthFilter ? "Ver todo el historial" : "Mes actual"}
@@ -104,13 +125,25 @@ export default function OrdersPage() {
         </div>
       </div>
 
+      {invalidMonthParam && (
+        <p role="alert" className="text-sm text-destructive">
+          El mes indicado en el enlace no es válido; se muestra el mes actual.
+        </p>
+      )}
+
       {isLoading ? (
         <div className="flex flex-col gap-2">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-20 w-full rounded-lg" />
           ))}
         </div>
-      ) : !orders || orders.length === 0 ? (
+      ) : error ? (
+        <Card>
+          <CardContent role="alert" className="p-6 text-center text-sm text-destructive">
+            {error.message}
+          </CardContent>
+        </Card>
+      ) : !Array.isArray(orders) || orders.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center p-10 text-center md:p-16">
             <ShoppingCart className="h-12 w-12 text-muted-foreground mb-3 md:h-16 md:w-16" />

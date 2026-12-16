@@ -18,13 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
 
 const PRODUCTS_URL = "/api/products?includeInactive=true";
-const fetcher = async (url: string) => {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error("No se pudieron cargar los productos");
-  return response.json();
-};
 
 interface Product {
   id: string;
@@ -38,7 +34,7 @@ interface Product {
 }
 
 export default function StockSettingsPage() {
-  const { data: products, error, isLoading } = useSWR<Product[]>(PRODUCTS_URL, fetcher);
+  const { data: products, error, isLoading } = useSWR<Product[]>(PRODUCTS_URL, swrArrayFetcher<Product>);
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);

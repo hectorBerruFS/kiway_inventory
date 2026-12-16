@@ -14,8 +14,8 @@ import { ROLES } from "@/lib/db/schema";
 import { toast } from "sonner";
 import { useState } from "react";
 import { RemitoView } from "@/components/remito-view";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface OrderItem {
   id: string;
@@ -48,7 +48,10 @@ interface OrderDetail {
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: session } = useSession();
-  const { data: order, isLoading } = useSWR<OrderDetail>(`/api/orders/${id}`, fetcher);
+  const { data: order, error, isLoading } = useSWR<OrderDetail>(
+    `/api/orders/${id}`,
+    swrFetcher<OrderDetail>,
+  );
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const isAdmin = (session?.user?.role ?? 0) >= ROLES.ADMIN;
@@ -94,6 +97,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-4">
+        <DataError message={error.message} />
       </div>
     );
   }

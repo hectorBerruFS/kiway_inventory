@@ -9,8 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Building2, ShoppingCart, Clock, CheckCircle2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Company {
   id: string;
@@ -34,10 +34,10 @@ interface Order {
 }
 
 export function SupervisorDashboard({ userId }: { userId: string }) {
-  const { data: companies, isLoading: loadingCompanies } = useSWR<Company[]>("/api/companies", fetcher);
-  const { data: orders, isLoading: loadingOrders } = useSWR<Order[]>("/api/orders", fetcher);
+  const { data: companies, error: companiesError, isLoading: loadingCompanies } = useSWR<Company[]>("/api/companies", swrArrayFetcher<Company>);
+  const { data: orders, error: ordersError, isLoading: loadingOrders } = useSWR<Order[]>("/api/orders", swrArrayFetcher<Order>);
 
-  const recentOrders = orders?.slice(0, 5) || [];
+  const recentOrders = Array.isArray(orders) ? orders.slice(0, 5) : [];
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8 md:gap-8 lg:max-w-5xl lg:mx-auto lg:p-10">
@@ -51,7 +51,9 @@ export function SupervisorDashboard({ userId }: { userId: string }) {
         </Link>
       </div>
 
-      {loadingCompanies ? (
+      {companiesError ? (
+        <DataError message={companiesError.message} />
+      ) : loadingCompanies ? (
         <div className="flex flex-col gap-3">
           {[1, 2].map((i) => (
             <Skeleton key={i} className="h-32 w-full rounded-lg md:h-40" />
@@ -139,7 +141,9 @@ export function SupervisorDashboard({ userId }: { userId: string }) {
           </Link>
         </div>
 
-        {loadingOrders ? (
+        {ordersError ? (
+          <DataError message={ordersError.message} />
+        ) : loadingOrders ? (
           <div className="flex flex-col gap-2">
             {[1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-16 w-full rounded-lg" />

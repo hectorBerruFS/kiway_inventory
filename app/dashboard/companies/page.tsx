@@ -24,8 +24,8 @@ import {
 import { Plus, Building2, Pencil, Loader2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+import { swrArrayFetcher } from "@/lib/swr-fetcher";
+import { DataError } from "@/components/dashboard/data-error";
 
 interface Company {
   id: string;
@@ -44,8 +44,8 @@ interface User {
 }
 
 export default function CompaniesPage() {
-  const { data: companies, isLoading } = useSWR<Company[]>("/api/companies", fetcher);
-  const { data: users } = useSWR<User[]>("/api/users", fetcher);
+  const { data: companies, error, isLoading } = useSWR<Company[]>("/api/companies", swrArrayFetcher<Company>);
+  const { data: users, error: usersError } = useSWR<User[]>("/api/users", swrArrayFetcher<User>);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
 
@@ -71,7 +71,11 @@ export default function CompaniesPage() {
         </Button>
       </div>
 
-      {isLoading ? (
+      {usersError ? (
+        <DataError message={usersError.message} />
+      ) : error ? (
+        <DataError message={error.message} />
+      ) : isLoading ? (
         <div className="flex flex-col gap-3">
           {[1, 2].map((i) => (
             <Skeleton key={i} className="h-32 w-full rounded-lg" />
