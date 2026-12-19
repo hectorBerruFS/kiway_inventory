@@ -5,6 +5,7 @@ import * as React from 'react'
 
 import type { ToastActionElement, ToastProps } from '@/components/ui/toast'
 
+
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000
 
@@ -24,6 +25,11 @@ const actionTypes = {
 
 let count = 0
 
+/**
+ * Genera un identificador incremental para una nueva notificación.
+ * @returns Identificador expresado como cadena.
+ */
+
 function genId() {
   count = (count + 1) % Number.MAX_SAFE_INTEGER
   return count.toString()
@@ -31,6 +37,7 @@ function genId() {
 
 type ActionType = typeof actionTypes
 
+/** Operaciones que pueden actualizar el estado de las notificaciones. */
 type Action =
   | {
       type: ActionType['ADD_TOAST']
@@ -49,12 +56,19 @@ type Action =
       toastId?: ToasterToast['id']
     }
 
+/** Estado compartido de las notificaciones activas o pendientes de retiro. */
 interface State {
   toasts: ToasterToast[]
 }
 
+/** Temporizadores de eliminación pendientes, indexados por identificador. */
 const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
+
+/**
+ * Programa la eliminación de una notificación si todavía no tiene temporizador.
+ * @param toastId Identificador de la notificación que se retirará.
+ */
 const addToRemoveQueue = (toastId: string) => {
   if (toastTimeouts.has(toastId)) {
     return
@@ -70,6 +84,15 @@ const addToRemoveQueue = (toastId: string) => {
 
   toastTimeouts.set(toastId, timeout)
 }
+
+/**
+ * Calcula el siguiente estado a partir de una acción sobre las notificaciones.
+ * Al descartarlas, también programa su eliminación diferida.
+ *
+ * @param state Estado actual.
+ * @param action Acción que se debe aplicar.
+ * @returns Estado actualizado de las notificaciones.
+ */
 
 export const reducer = (state: State, action: Action): State => {
   switch (action.type) {
@@ -126,10 +149,15 @@ export const reducer = (state: State, action: Action): State => {
   }
 }
 
+/** Suscriptores que reciben las actualizaciones del estado compartido. */
 const listeners: Array<(state: State) => void> = []
 
 let memoryState: State = { toasts: [] }
 
+/**
+ * Aplica una acción al estado compartido y notifica a los suscriptores.
+ * @param action Acción que debe procesarse.
+ */
 function dispatch(action: Action) {
   memoryState = reducer(memoryState, action)
   listeners.forEach((listener) => {
@@ -139,6 +167,11 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, 'id'>
 
+/**
+ * Crea una notificación y proporciona operaciones para actualizarla o descartarla.
+ * @param props Propiedades de la nueva notificación.
+ * @returns Identificador y funciones `dismiss` y `update` de la notificación.
+ */
 function toast({ ...props }: Toast) {
   const id = genId()
 
@@ -168,6 +201,12 @@ function toast({ ...props }: Toast) {
   }
 }
 
+/**
+ * Suscribe un componente al estado compartido de notificaciones.
+ * La suscripción se elimina cuando el efecto se limpia.
+ *
+ * @returns Notificaciones actuales y funciones para crearlas o descartarlas.
+ */
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState)
 
