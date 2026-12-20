@@ -1,3 +1,9 @@
+
+/**
+ * @fileoverview Funciones utilitarias de formateo regional para Argentina (`es-AR`).
+ * Provee herramientas para representar importes en pesos argentinos (`ARS`), fechas cortas (`dd/mm/aaaa`)
+ * y marcas de fecha con hora (`dd/mm/aaaa, hh:mm`).
+ */
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",

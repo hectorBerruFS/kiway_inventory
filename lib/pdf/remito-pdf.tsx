@@ -1,5 +1,9 @@
 import { createElement } from "react";
 
+/**
+ * Representa los ítems en forma individual dentro de la orden con sus valores congelados (snapshots)
+ * al momento de generar el pedido.
+ */
 interface OrderItem {
   id: string;
   nameSnapshot: string;
@@ -7,7 +11,9 @@ interface OrderItem {
   priceSnapshot: string;
   quantity: number;
 }
-
+/**
+ * Estructura de datos requerida para construir el documento PDF del remito.
+ */
 interface OrderForPdf {
   id: string;
   companyName: string | null;
@@ -22,6 +28,12 @@ interface OrderForPdf {
   };
 }
 
+/**
+ * Formatea un valor numérico como moneda en pesos argentinos (ARS).
+ *
+ * @param value - Monto numérico a formatear.
+ * @returns Cadena formateada con símbolo de moneda y dos decimales (ej. "$ 15.400,50").
+ */
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
@@ -30,6 +42,12 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
+/**
+ * Formatea una fecha u objeto Date al formato corto regional de Argentina (dd/mm/aa, hh:mm).
+ *
+ * @param value - Instancia de `Date` o cadena ISO válida.
+ * @returns Fecha y hora formateadas.
+ */
 function formatDate(value: Date | string) {
   return new Intl.DateTimeFormat("es-AR", {
     dateStyle: "short",
@@ -37,6 +55,22 @@ function formatDate(value: Date | string) {
   }).format(new Date(value));
 }
 
+/**
+ * Genera un Remito Interno en formato PDF (tamaño A4) para Kiway a partir de los datos de una orden.
+ *
+ * @remarks
+ * Carga `@react-pdf/renderer` de forma dinámica en tiempo de ejecución y construye el árbol
+ * de componentes usando `React.createElement` para evitar dependencias de compilación JSX/TSX.
+ *
+ * @param order - Datos completos de la orden y sus ítems.
+ * @param includePrices - Si es `true` (por defecto), incluye precios unitarios, subtotales, presupuesto y total general. Si es `false`, emite un remito solo con cantidades para control de entrega.
+ * @returns Promesa que resuelve en un `Uint8Array` con el contenido binario del PDF generado.
+ *
+ * @example
+ * ```ts
+ * const pdfBuffer = await renderRemitoPdf(orderData, true);
+ * ```
+ */
 export async function renderRemitoPdf(
   order: OrderForPdf,
   includePrices = true

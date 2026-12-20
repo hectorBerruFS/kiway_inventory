@@ -1,4 +1,10 @@
 import postgres from "postgres";
+/**
+ * Inicializa la estructura de PostgreSQL para usuarios, productos, empresas,
+ * pedidos, sus ítems y remitos, incluyendo relaciones e índices.
+ * Utiliza `DATABASE_URL` y evita recrear tablas y columnas existentes;
+ * no sustituye un sistema de migraciones versionadas.
+ */
 
 const connectionString = process.env.DATABASE_URL!;
 const sql = postgres(connectionString, { prepare: false });

@@ -1,5 +1,11 @@
 const postgres = require('postgres');
 const bcrypt = require('bcryptjs');
+/**
+ * Actualiza la contraseña de un usuario identificado por su correo.
+ * Recibe correo y contraseña nueva por argumentos de consola, cifra la
+ * contraseña con bcrypt y actualiza la base indicada por `DATABASE_URL`.
+ * Uso: `node scripts/set-password.js correo contraseña`.
+ */
 
 async function main() {
   const [,, email, password] = process.argv;

@@ -1,5 +1,10 @@
 import postgres from "postgres";
-import { hashSync } from "bcryptjs";
+
+/**
+ * Inserta datos iniciales de prueba: usuarios, empresas y productos.
+ * Utiliza `DATABASE_URL` y contraseñas predeterminadas incluidas en el script.
+ * Ejecutar únicamente en una base de datos de desarrollo o prueba.
+ */
 
 const connectionString = process.env.DATABASE_URL!;
 const sql = postgres(connectionString, { prepare: false });

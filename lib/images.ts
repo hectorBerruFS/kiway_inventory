@@ -1,14 +1,27 @@
 /**
- * Utilidades para el manejo de imágenes de productos
+ * @fileoverview Utilidades para la normalización, resolución y extracción de nombres
+ * de rutas de imágenes de productos (tanto locales en `/img/products/` como URLs remotas o embebidas).
  */
 
+/**
+ * Resuelve y normaliza la URL o ruta de imagen de un producto.
+ *
+ * @remarks
+ * - Si el valor es nulo o vacío, devuelve `/img/products/default.jpg`.
+ * - Preserva URLs remotas (`http://`, `https://`, incluso malformadas con barra inicial o sin doble barra) e imágenes embebidas (`data:`).
+ * - Limpia el prefijo `public/` si proviene de rutas almacenadas en base de datos.
+ * - Si recibe solo un nombre de archivo (ej. `mat001.jpg`), antepone `/img/products/`.
+ *
+ * @param url - Ruta relativa, nombre de archivo o URL completa de la imagen.
+ * @returns Ruta pública normalizada lista para usar en etiquetas `<img>` o componentes `Image`.
+ */
 export function resolveProductImage(url?: string | null): string {
   if (!url) return "/img/products/default.jpg";
   
   const cleanUrl = url.trim();
   if (!cleanUrl) return "/img/products/default.jpg";
   
-  // Preserve remote and embedded image URLs without treating them as local paths.
+  // Preserva URLs remotas e imágenes embebidas sin tratarlas como rutas locales
   const remoteUrlMatch = cleanUrl.match(/^\/?(https?):(.*)$/i);
   if (remoteUrlMatch) {
     const protocol = remoteUrlMatch[1];
@@ -29,7 +42,7 @@ export function resolveProductImage(url?: string | null): string {
     path = path.slice(6); // Elimina 'public' pero deja la barra si la hay, o preparamos para el siguiente paso
   }
 
-  // Asegurar que comience con /
+  // Asegurar que comience con '/'
   if (!path.startsWith("/")) {
     path = "/" + path;
   }
@@ -45,8 +58,16 @@ export function resolveProductImage(url?: string | null): string {
 }
 
 /**
- * Extrae solo el nombre base de la imagen para mostrar en formularios de edición
- * Ejemplo: '/img/products/mat001.jpg' -> 'mat001'
+ * Extrae el nombre base del archivo de imagen sin ruta ni extensión `.jpg`
+ * para mostrarlo o editarlo en formularios.
+ *
+ * @example
+ * ```ts
+ * getImageBaseName("/img/products/mat001.jpg"); // "mat001"
+ * ```
+ *
+ * @param url - Ruta completa o parcial de la imagen.
+ * @returns Nombre base del archivo sin extensión `.jpg`, o cadena vacía si no hay URL.
  */
 export function getImageBaseName(url: string | null | undefined): string {
   if (!url) return "";
